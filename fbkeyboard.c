@@ -36,6 +36,7 @@ volatile sig_atomic_t done = 0;
 
 char *font = "/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf";
 char *device = NULL;
+char touched_key_inverted = 0; // flag to optionally invert X and Y axes; 0 = no invert; 1 = invert
 char *special[][7] = {
 	{ "Esc", "Tab", "F10", " / ", " - ", " . ", " \\ " },
 	{ "Esc", "Tab", "F10", " ? ", " _ ", " > ", " | " },
@@ -384,6 +385,27 @@ int check_input_events(int fdinput, int *x, int *y)
  */
 void identify_touched_key(int x, int y, int *row, int *pressed)
 {
+	if (touched_key_inverted == 1) {
+		switch (rotate) {
+			case FB_ROTATE_UR:
+				y = 0x10000 - y;
+				//	x = 0x10000 - x;
+				break;
+			case FB_ROTATE_UD:
+				y = 0x10000 - y;
+				//	x = 0x10000 - x;
+				break;
+			case FB_ROTATE_CW:
+				//	y = 0x10000 - y;
+				x = 0x10000 - x;
+				break;
+			case FB_ROTATE_CCW:
+				//	y = 0x10000 - y;
+				x = 0x10000 - x;
+				break;
+		}
+	}
+
 	switch ((0x10000 - y) / trowh) {
 		case 4:
 			*row = 0;		// Esc, Tab, F10, etc
@@ -569,7 +591,7 @@ int main(int argc, char *argv[])
 	sigaction(SIGINT, &action, NULL);
 
 	char c;
-	while ((c = getopt(argc, argv, "d:f:r:h")) != (char) -1) {
+	while ((c = getopt(argc, argv, "i:d:f:r:h")) != (char) -1) {
 		switch (c) {
 		case 'd':
 			device = optarg;
@@ -582,6 +604,14 @@ int main(int argc, char *argv[])
 			rotate = strtol(optarg, &p, 10) % 4;
 			if (errno != 0 || p == optarg || p == NULL || *p != '\0') {
 				printf("Invalid numeric value for -r option\n");
+				exit(0);
+			}
+			break;
+        case 'i':
+			errno = 0;
+			touched_key_inverted = strtol(optarg, &p, 10);
+			if (errno != 0 || p == optarg || p == NULL || *p != '\0') {
+				printf("Invalid numeric value for -i option\n");
 				exit(0);
 			}
 			break;
